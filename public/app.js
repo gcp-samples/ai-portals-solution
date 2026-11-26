@@ -64,10 +64,12 @@ class AppPortal {
       await this.handleOidcCallback();
       await this.handlePortalTokenHash();
       this.handleRoute();
+      this.prefetchPortalData();
     } else {
-      // Render immediately using cached data/views, then refresh portal config in background
+      // Render immediately using cached data/views, then refresh portal config & data in background
       this.handleRoute();
       this.loadPortalConfig().catch((e) => console.warn("Background config refresh failed:", e));
+      this.prefetchPortalData();
     }
 
     window.addEventListener("hashchange", () => this.handleRoute());
@@ -761,6 +763,10 @@ class AppPortal {
     ) {
       this.handleRoute();
     }
+
+    if (user && !this.initialLoad) {
+      this.prefetchPortalData();
+    }
   }
 
   updateAuthHeaderUI() {
@@ -1030,6 +1036,18 @@ class AppPortal {
     return `prism_apps_cache_${CONFIG.demoMode ? "demo" : (this.user ? this.user.email : "guest")}`;
   }
 
+  getAnalyticsCacheKey() {
+    return `prism_analytics_cache_${this.user ? this.user.email : "guest"}`;
+  }
+
+  prefetchPortalData() {
+    this.loadProductsWithCache().catch(() => {});
+    if (CONFIG.demoMode || (this.user && this.user.email)) {
+      this.loadAppsWithCache().catch(() => {});
+      this.loadAnalyticsWithCache().catch(() => {});
+    }
+  }
+
   async loadProductsWithCache({ onData, onLoading, onError } = {}) {
     const cacheKey = this.getProductsCacheKey();
     const cached = (this.products && this.products.length > 0)
@@ -1045,20 +1063,28 @@ class AppPortal {
     }
 
     try {
-      let products = [];
-      if (CONFIG.demoMode) {
-        const res = await fetch("/mock-products.json");
-        const data = await res.json();
-        products = data.products || [];
-      } else {
-        const res = await fetch(`${CONFIG.apiHost}/api/portals/${CONFIG.portalId}/products`);
-        if (!res.ok) throw new Error("Failed to fetch live products");
-        const data = await res.json();
-        products = data.products || [];
+      if (!this._productsPromise) {
+        this._productsPromise = (async () => {
+          let products = [];
+          if (CONFIG.demoMode) {
+            const res = await fetch("/mock-products.json");
+            const data = await res.json();
+            products = data.products || [];
+          } else {
+            const res = await fetch(`${CONFIG.apiHost}/api/portals/${CONFIG.portalId}/products`);
+            if (!res.ok) throw new Error("Failed to fetch live products");
+            const data = await res.json();
+            products = data.products || [];
+          }
+          this.products = products;
+          this.setCachedData(cacheKey, products);
+          return products;
+        })().finally(() => {
+          this._productsPromise = null;
+        });
       }
 
-      this.products = products;
-      this.setCachedData(cacheKey, products);
+      const products = await this._productsPromise;
       if (onData) onData(products, { fromCache: false });
       return products;
     } catch (err) {
@@ -1082,33 +1108,85 @@ class AppPortal {
     }
 
     try {
-      let userApps = [];
-      if (CONFIG.demoMode) {
-        if (Array.isArray(demoOverride)) {
-          userApps = demoOverride;
-        } else {
-          const res = await fetch("/mock-apps.json");
-          const data = await res.json();
-          userApps = data.apps || [];
-          this.setCachedData("prism_apps_demo", userApps);
-        }
-      } else if (this.user && this.user.email) {
-        const res = await this.makeRequest(
-          `${CONFIG.apiHost}/api/portals/${CONFIG.portalId}/users/${this.user.email}/apps`,
-        );
-        if (!res.ok) throw new Error("Failed to fetch user applications");
-        const data = await res.json();
-        userApps = data.apps || [];
+      if (!this._appsPromise) {
+        this._appsPromise = (async () => {
+          let userApps = [];
+          if (CONFIG.demoMode) {
+            if (Array.isArray(demoOverride)) {
+              userApps = demoOverride;
+            } else {
+              const res = await fetch("/mock-apps.json");
+              const data = await res.json();
+              userApps = data.apps || [];
+              this.setCachedData("prism_apps_demo", userApps);
+            }
+          } else if (this.user && this.user.email) {
+            const res = await this.makeRequest(
+              `${CONFIG.apiHost}/api/portals/${CONFIG.portalId}/users/${this.user.email}/apps`,
+            );
+            if (!res.ok) throw new Error("Failed to fetch user applications");
+            const data = await res.json();
+            userApps = data.apps || [];
+          }
+          this.apps = userApps;
+          this.setCachedData(cacheKey, userApps);
+          return userApps;
+        })().finally(() => {
+          this._appsPromise = null;
+        });
       }
 
-      this.apps = userApps;
-      this.setCachedData(cacheKey, userApps);
+      const userApps = await this._appsPromise;
       if (onData) onData(userApps, { fromCache: false });
       return userApps;
     } catch (err) {
       console.error("Failed loading user applications:", err);
       if (!hasCache && onError) onError(err);
       return hasCache ? cached : [];
+    }
+  }
+
+  async loadAnalyticsWithCache({ onData, onLoading, onError } = {}) {
+    const cacheKey = this.getAnalyticsCacheKey();
+    const cached = this.getCachedData(cacheKey);
+    const hasCache = !!cached;
+
+    if (hasCache) {
+      if (onData) onData(cached, { fromCache: true });
+    } else if (onLoading) {
+      onLoading();
+    }
+
+    try {
+      if (!this._analyticsPromise) {
+        this._analyticsPromise = (async () => {
+          let stats = null;
+          if (CONFIG.demoMode) {
+            const res = await fetch("/mock-analytics.json");
+            stats = await res.json();
+          } else if (this.user && this.user.email) {
+            const res = await this.makeRequest(
+              `${CONFIG.apiHost}/api/portals/${CONFIG.portalId}/users/${this.user.email}/analytics`,
+            );
+            if (!res.ok) throw new Error("Failed to fetch analytics metrics");
+            stats = await res.json();
+          }
+          if (stats) {
+            this.setCachedData(cacheKey, stats);
+          }
+          return stats;
+        })().finally(() => {
+          this._analyticsPromise = null;
+        });
+      }
+
+      const stats = await this._analyticsPromise;
+      if (onData && stats) onData(stats, { fromCache: false });
+      return stats;
+    } catch (err) {
+      console.error("Failed loading analytics:", err);
+      if (!hasCache && onError) onError(err);
+      return hasCache ? cached : null;
     }
   }
 

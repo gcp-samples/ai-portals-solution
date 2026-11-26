@@ -31,10 +31,18 @@
     </div>
   </div>
 
-  <!-- Category Selection Chips -->
-  <div class="category-chips" id="category-chips-container">
-    <button class="chip active" data-category="all" onclick="selectCatalogCategory('all')">All Products</button>
-    <!-- Dynamic chips injected here -->
+  <!-- Category Chips & Protocol Dropdown -->
+  <div class="catalog-chip-filters">
+    <div class="category-chips" id="category-chips-container">
+      <button class="chip active" data-category="all" onclick="selectCatalogCategory('all')">All Products</button>
+      <!-- Dynamic chips injected here -->
+    </div>
+    <div class="protocol-filter-box">
+      <span class="chip-group-label">Protocol:</span>
+      <div class="category-chips protocol-chips" id="protocol-chips-container" aria-label="Filter by protocol">
+        <button class="chip active" data-protocol="all" onclick="selectCatalogProtocol('all')">All</button>
+      </div>
+    </div>
   </div>
 
   <!-- Catalog Results -->
@@ -293,12 +301,55 @@
   padding: 0.125rem 0.375rem;
   border-radius: 0.25rem;
 }
+  .catalog-chip-filters {
+    display: grid;
+    grid-template-columns: 3fr 1fr;
+    align-items: start;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .catalog-chip-filters .category-chips {
+    margin-bottom: 0;
+    align-items: flex-start;
+  }
+  .chip-group-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    white-space: nowrap;
+    line-height: 1.4;
+    padding-top: 0.45rem;
+    margin-right: 0.25rem;
+  }
+  .protocol-filter-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .protocol-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0;
+  }
+  @media (max-width: 768px) {
+    .catalog-chip-filters {
+      grid-template-columns: 1fr;
+    }
+    .protocol-filter-box {
+      justify-content: flex-start;
+    }
+  }
 </style>
 
 <script>
 // Catalog Logic scoped state
 var catalogLayout = 'grid';
 var catalogSelectedCategory = 'all';
+var catalogSelectedProtocol = 'all';
 
 // Initialize catalog products loader
 window.viewInitializers['catalog'] = async function() {
@@ -312,6 +363,7 @@ window.viewInitializers['catalog'] = async function() {
   } else {
     catalogSelectedCategory = 'all';
   }
+  catalogSelectedProtocol = 'all';
   
   await loadCatalogProducts();
 };
@@ -335,6 +387,7 @@ async function loadCatalogProducts() {
     onData: () => {
       app.hideGlobalLoader();
       buildCategoryChips();
+      buildProtocolChips();
       filterCatalogProducts();
     },
     onError: () => {
@@ -359,7 +412,7 @@ function buildCategoryChips() {
     }
   });
   
-  let html = `<button class="chip ${catalogSelectedCategory === 'all' ? 'active' : ''}" data-category="all" onclick="selectCatalogCategory('all')">All Products</button>`;
+  let html = `<span class="chip-group-label">Category:</span><button class="chip ${catalogSelectedCategory === 'all' ? 'active' : ''}" data-category="all" onclick="selectCatalogCategory('all')">All Products</button>`;
   categories.forEach(cat => {
     html += `<button class="chip ${catalogSelectedCategory === cat ? 'active' : ''}" data-category="${cat}" onclick="selectCatalogCategory('${cat}')">${cat}</button>`;
   });
@@ -367,10 +420,42 @@ function buildCategoryChips() {
   container.innerHTML = html;
 }
 
+function buildProtocolChips() {
+  const container = document.getElementById('protocol-chips-container');
+  if (!container) return;
+
+  const protocols = new Set();
+  app.products.forEach(p => {
+    if (p.displayStyle && String(p.displayStyle).trim()) {
+      protocols.add(String(p.displayStyle).trim());
+    }
+  });
+
+  const sortedProtocols = Array.from(protocols).sort((a, b) => a.localeCompare(b));
+  let html = `<button class="chip ${catalogSelectedProtocol === 'all' ? 'active' : ''}" data-protocol="all" onclick="selectCatalogProtocol('all')">All</button>`;
+  sortedProtocols.forEach(proto => {
+    html += `<button class="chip ${catalogSelectedProtocol === proto ? 'active' : ''}" data-protocol="${proto}" onclick="selectCatalogProtocol('${proto}')">${proto}</button>`;
+  });
+
+  container.innerHTML = html;
+}
+
 function selectCatalogCategory(cat) {
   catalogSelectedCategory = cat;
   document.querySelectorAll('#category-chips-container .chip').forEach(btn => {
     if (btn.getAttribute('data-category') === cat) {
+      btn.classList.add('active');
+    } else {
+      btn.classList.remove('active');
+    }
+  });
+  filterCatalogProducts();
+}
+
+function selectCatalogProtocol(proto) {
+  catalogSelectedProtocol = proto || 'all';
+  document.querySelectorAll('#protocol-chips-container .chip').forEach(btn => {
+    if (btn.getAttribute('data-protocol') === catalogSelectedProtocol) {
       btn.classList.add('active');
     } else {
       btn.classList.remove('active');
@@ -406,6 +491,12 @@ function filterCatalogProducts() {
   // 1. Filter by category selection
   if (catalogSelectedCategory !== 'all') {
     filtered = filtered.filter(p => p.categories && p.categories.includes(catalogSelectedCategory));
+  }
+
+  // 1b. Filter by protocol/style selection
+  if (catalogSelectedProtocol !== 'all') {
+    const targetProto = catalogSelectedProtocol.toLowerCase();
+    filtered = filtered.filter(p => (p.displayStyle || '').trim().toLowerCase() === targetProto);
   }
   
   // 2. Filter by search query

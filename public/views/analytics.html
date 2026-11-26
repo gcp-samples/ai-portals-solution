@@ -576,9 +576,8 @@
     }
 
     // 2. Render cached analytics immediately if available
-    const cacheKey = `prism_analytics_cache_${app.user ? app.user.email : "guest"}`;
+    const cacheKey = app.getAnalyticsCacheKey();
     const cachedStats = app.getCachedData(cacheKey);
-    const cacheAgeMs = app.getCacheAgeMs(cacheKey);
     let hasCache = false;
 
     if (cachedStats) {
@@ -590,11 +589,6 @@
       if (loader) loader.style.display = "none";
       if (mainContent) mainContent.style.display = "block";
       hasCache = true;
-
-      // Skip redundant network fetch when switching tabs within 30s
-      if (cacheAgeMs < 30000) {
-        return;
-      }
     }
 
     if (!hasCache) {
@@ -611,29 +605,23 @@
       if (mainContent) mainContent.style.display = "none";
     }
 
-    // 3. Revalidate products, apps, and analytics in parallel in the background
+    // 3. Always revalidate products, apps, and analytics silently in the background
     try {
       const [,, stats] = await Promise.all([
         app.getCacheAgeMs(app.getProductsCacheKey()) < 30000 ? Promise.resolve() : app.loadProductsWithCache(),
         app.getCacheAgeMs(app.getAppsCacheKey()) < 30000 ? Promise.resolve() : app.loadAppsWithCache(),
-        (async () => {
-          if (CONFIG.demoMode) {
-            const res = await fetch("/mock-analytics.json");
-            return await res.json();
-          }
-          const res = await app.makeRequest(
-            `${CONFIG.apiHost}/api/portals/${CONFIG.portalId}/users/${app.user.email}/analytics`,
-          );
-          if (!res.ok) throw new Error();
-          return await res.json();
-        })(),
+        app.loadAnalyticsWithCache(),
       ]);
+
+      if (!stats) {
+        if (!hasCache) throw new Error("No analytics data returned");
+        return;
+      }
 
       const prevJson = hasCache ? JSON.stringify(rawAnalyticsData) : "";
       const nextJson = JSON.stringify(stats);
 
       rawAnalyticsData = stats;
-      app.setCachedData(cacheKey, stats);
 
       if (!hasCache || prevJson !== nextJson) {
         populateFilterSelectors();
@@ -1426,17 +1414,23 @@
                pkg.tokenLimits.forEach(lim => {
                  const limitVal = parseFloat(lim.tokenLimit);
                  const consumedVal = usage.totalTokens;
-                 const percent = Math.min(100, limitVal > 0 ? (consumedVal / limitVal) * 100 : 0);
-                 const percentText = (limitVal > 0 ? (consumedVal / limitVal) * 100 : 0).toFixed(1);
+                 const rawPercent = limitVal > 0 ? (consumedVal / limitVal) * 100 : 0;
+                 const percent = Math.min(100, rawPercent);
+                 const percentText = rawPercent.toFixed(1);
 
                  let progressClass = "success";
-                 if (percent > 85) progressClass = "danger";
-                 else if (percent > 50) progressClass = "warning";
+                 if (rawPercent > 85) progressClass = "danger";
+                 else if (rawPercent > 50) progressClass = "warning";
 
-                 const warningMsg = percent >= 85 ? `
+                 const warningLabel = rawPercent > 100
+                   ? `Over limit (${percentText}%)`
+                   : rawPercent >= 85
+                     ? `Approaching limit (${percentText}%)`
+                     : "";
+                 const warningMsg = warningLabel ? `
                    <div class="quota-warning-badge">
                      <i data-lucide="alert-triangle" style="width:0.875rem; height:0.875rem;"></i>
-                     Approaching limit (>${percentText}%)
+                     ${warningLabel}
                    </div>
                  ` : "";
 
@@ -1465,17 +1459,23 @@
                pkg.callLimits.forEach(lim => {
                  const limitVal = parseFloat(lim.callLimit);
                  const consumedVal = usage.totalCalls;
-                 const percent = Math.min(100, limitVal > 0 ? (consumedVal / limitVal) * 100 : 0);
-                 const percentText = (limitVal > 0 ? (consumedVal / limitVal) * 100 : 0).toFixed(1);
+                 const rawPercent = limitVal > 0 ? (consumedVal / limitVal) * 100 : 0;
+                 const percent = Math.min(100, rawPercent);
+                 const percentText = rawPercent.toFixed(1);
 
                  let progressClass = "success";
-                 if (percent > 85) progressClass = "danger";
-                 else if (percent > 50) progressClass = "warning";
+                 if (rawPercent > 85) progressClass = "danger";
+                 else if (rawPercent > 50) progressClass = "warning";
 
-                 const warningMsg = percent >= 85 ? `
+                 const warningLabel = rawPercent > 100
+                   ? `Over limit (${percentText}%)`
+                   : rawPercent >= 85
+                     ? `Approaching limit (${percentText}%)`
+                     : "";
+                 const warningMsg = warningLabel ? `
                    <div class="quota-warning-badge">
                      <i data-lucide="alert-triangle" style="width:0.875rem; height:0.875rem;"></i>
-                     Approaching limit (>${percentText}%)
+                     ${warningLabel}
                    </div>
                  ` : "";
 

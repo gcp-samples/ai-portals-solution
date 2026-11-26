@@ -12,7 +12,11 @@
     </div>
 
     <nav class="admin-nav">
-      <button class="admin-nav-item active" id="nav-admin-catalogue" onclick="switchAdminSection('catalogue')">
+      <button class="admin-nav-item active" id="nav-admin-analytics" onclick="switchAdminSection('analytics')">
+        <i data-lucide="bar-chart-3" style="width: 1.1rem; height: 1.1rem"></i>
+        <span>Global Analytics</span>
+      </button>
+      <button class="admin-nav-item" id="nav-admin-catalogue" onclick="switchAdminSection('catalogue')">
         <i data-lucide="book-open" style="width: 1.1rem; height: 1.1rem"></i>
         <span>Manage Catalogue</span>
       </button>
@@ -20,9 +24,9 @@
         <i data-lucide="cpu" style="width: 1.1rem; height: 1.1rem"></i>
         <span>Manage Models</span>
       </button>
-      <button class="admin-nav-item" id="nav-admin-analytics" onclick="switchAdminSection('analytics')">
-        <i data-lucide="bar-chart-3" style="width: 1.1rem; height: 1.1rem"></i>
-        <span>Global Analytics</span>
+      <button class="admin-nav-item" id="nav-admin-configuration" onclick="switchAdminSection('configuration')">
+        <i data-lucide="settings" style="width: 1.1rem; height: 1.1rem"></i>
+        <span>Configuration</span>
       </button>
     </nav>
   </aside>
@@ -30,7 +34,7 @@
   <!-- Full-Width Section Content -->
   <div class="admin-main">
     <!-- SECTION 1: MANAGE CATALOGUE -->
-    <section id="admin-section-catalogue" class="admin-section">
+    <section id="admin-section-catalogue" class="admin-section" style="display: none">
       <div class="admin-section-header">
         <div>
           <h1 style="font-size: 1.85rem; margin-bottom: 0.35rem">Manage Catalogue</h1>
@@ -157,7 +161,7 @@
     </section>
 
     <!-- SECTION 3: GLOBAL ANALYTICS -->
-    <section id="admin-section-analytics" class="admin-section" style="display: none">
+    <section id="admin-section-analytics" class="admin-section">
       <div class="admin-section-header">
         <div>
           <h1 style="font-size: 1.85rem; margin-bottom: 0.35rem">Global Analytics</h1>
@@ -191,7 +195,7 @@
         </div>
 
         <div class="filter-group" style="display: flex; align-items: center; gap: 0.5rem">
-          <label for="admin-filter-user" style="font-size: 0.875rem; color: var(--text-secondary)">User:</label>
+          <label id="admin-filter-user-label" for="admin-filter-user" style="font-size: 0.875rem; color: var(--text-secondary)">User:</label>
           <select id="admin-filter-user" class="input-control select-control" onchange="renderGlobalAnalytics()">
             <option value="all">All Users</option>
           </select>
@@ -298,6 +302,34 @@
             </thead>
             <tbody id="admin-analytics-table-body"></tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: CONFIGURATION -->
+    <section id="admin-section-configuration" class="admin-section" style="display: none">
+      <div class="admin-section-header">
+        <div>
+          <h1 style="font-size: 1.85rem; margin-bottom: 0.35rem">Configuration</h1>
+          <p style="color: var(--text-secondary)">
+            Manage portal admin display and privacy preferences stored in your browser.
+          </p>
+        </div>
+      </div>
+
+      <div class="panel" style="padding: 1.5rem; max-width: 680px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 1.5rem">
+          <div>
+            <h3 style="font-size: 1.05rem; margin-bottom: 0.3rem">Anonymize Analytics Users</h3>
+            <p style="font-size: 0.875rem; color: var(--text-secondary); margin: 0; line-height: 1.5">
+              Replace developer emails and usernames in Global Analytics charts, filters, and tables with department names.
+            </p>
+          </div>
+          <label class="admin-switch" for="admin-anonymize-toggle" style="flex-shrink: 0">
+            <input type="checkbox" role="switch" id="admin-anonymize-toggle" onchange="onAnonymizeToggleChange()" />
+            <span class="admin-switch-track" aria-hidden="true"></span>
+            <span class="admin-switch-label">Enabled</span>
+          </label>
         </div>
       </div>
     </section>
@@ -533,6 +565,183 @@
     background: rgba(239, 68, 68, 0.15);
     color: #f87171;
   }
+  .admin-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    cursor: pointer;
+    user-select: none;
+    padding: 0.35rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--surface-alt, rgba(15, 23, 42, 0.04));
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .admin-switch input[type="checkbox"] {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+  .admin-switch-track {
+    position: relative;
+    width: 2.15rem;
+    height: 1.2rem;
+    border-radius: 999px;
+    background: var(--border-color);
+    transition: background-color 0.2s ease;
+    flex-shrink: 0;
+  }
+  .admin-switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: calc(1.2rem - 4px);
+    height: calc(1.2rem - 4px);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    transition: transform 0.2s ease;
+  }
+  .admin-switch input:checked + .admin-switch-track {
+    background: var(--primary);
+  }
+  .admin-switch input:checked + .admin-switch-track::after {
+    transform: translateX(0.95rem);
+  }
+  .admin-switch input:focus-visible + .admin-switch-track {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  /* Modern Admin Analytics Table & Grouped User Sections */
+  .admin-table-panel {
+    overflow-x: auto;
+    padding: 1.5rem;
+  }
+  .admin-full-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .admin-full-table thead th {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    padding: 0.65rem 0.7rem;
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
+    text-align: left;
+  }
+  .admin-full-table thead th.num,
+  .admin-full-table tbody td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .admin-full-table tbody td {
+    padding: 0.65rem 0.7rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    vertical-align: middle;
+  }
+  .admin-user-group-row {
+    cursor: pointer;
+    user-select: none;
+  }
+  .admin-user-group-row td {
+    background: rgba(99, 102, 241, 0.07);
+    border-top: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    font-weight: 600;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    transition: background-color 0.15s ease;
+  }
+  .admin-user-group-row:hover td {
+    background: rgba(99, 102, 241, 0.12);
+  }
+  .admin-group-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;
+    height: 1rem;
+    color: var(--text-muted);
+    transition: transform 0.18s ease;
+    flex-shrink: 0;
+  }
+  .admin-user-group-row[aria-expanded="true"] .admin-group-chevron {
+    transform: rotate(90deg);
+  }
+  .admin-user-model-row.is-collapsed {
+    display: none;
+  }
+  .admin-user-group-row td:first-child {
+    border-left: 3px solid var(--primary);
+    border-top-left-radius: 6px;
+    border-bottom-left-radius: 6px;
+  }
+  .admin-user-group-row td:last-child {
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+  }
+  .admin-user-identity {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .admin-user-avatar {
+    width: 1.65rem;
+    height: 1.65rem;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: rgba(99, 102, 241, 0.18);
+    color: var(--primary);
+    flex-shrink: 0;
+  }
+  .admin-user-count-badge {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--text-secondary);
+  }
+  .admin-user-model-row td:first-child {
+    padding-left: 2.35rem;
+    position: relative;
+  }
+  .admin-user-model-row td:first-child::before {
+    content: "";
+    position: absolute;
+    left: 1.2rem;
+    top: 50%;
+    width: 0.65rem;
+    height: 1px;
+    background: var(--border-color);
+  }
+  .admin-user-model-row:hover td {
+    background: rgba(148, 163, 184, 0.05);
+  }
+  .admin-model-pill {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 0.4rem;
+    background: var(--surface-alt, rgba(15, 23, 42, 0.06));
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+  }
 </style>
 
 <script>
@@ -542,6 +751,41 @@
   var globalAnalyticsRaw = null;
   var adminModelChart = null;
   var adminUserChart = null;
+  var ADMIN_ANONYMIZE_STORAGE_KEY = "portal_admin_anonymize_analytics";
+  var adminAnonymizeAnalytics = localStorage.getItem(ADMIN_ANONYMIZE_STORAGE_KEY) === "true";
+  var ANONYMIZE_DEPARTMENTS = [
+    "Finance",
+    "Marketing",
+    "Engineering",
+    "Sales",
+    "Product",
+    "Legal",
+    "Operations",
+    "Human Resources",
+    "Customer Success",
+    "Data Science",
+    "Security",
+    "Research & Development"
+  ];
+
+  function getDisplayUserLabel(rawUser) {
+    if (!adminAnonymizeAnalytics || !rawUser) return rawUser;
+    let hash = 2166136261;
+    const str = String(rawUser);
+    for (let i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return ANONYMIZE_DEPARTMENTS[(hash >>> 0) % ANONYMIZE_DEPARTMENTS.length];
+  }
+
+  function onAnonymizeToggleChange() {
+    const toggle = document.getElementById("admin-anonymize-toggle");
+    adminAnonymizeAnalytics = !!(toggle && toggle.checked);
+    localStorage.setItem(ADMIN_ANONYMIZE_STORAGE_KEY, String(adminAnonymizeAnalytics));
+    populateGlobalAnalyticsFilters();
+    renderGlobalAnalytics();
+  }
 
   var DEFAULT_MODEL_PRICES = {
     "default": { requestPerMillionTokens: 1.0, responsePerMillionTokens: 3.0, cachedRequestPerMillionTokens: 0.25 },
@@ -556,23 +800,28 @@
   };
 
   window.viewInitializers["admin"] = async function (param) {
+    adminAnonymizeAnalytics = localStorage.getItem(ADMIN_ANONYMIZE_STORAGE_KEY) === "true";
+    const anonToggle = document.getElementById("admin-anonymize-toggle");
+    if (anonToggle) anonToggle.checked = adminAnonymizeAnalytics;
+
     let editTargetId = null;
     if (param && param.startsWith("edit/")) {
       editTargetId = decodeURIComponent(param.slice(5));
     }
 
-    await fetchAdminApis(false);
-
     if (editTargetId) {
       switchAdminSection("catalogue");
+      await fetchAdminApis(false);
       openAdminEditPanel(editTargetId);
-    } else if (param === "models" || param === "analytics" || param === "catalogue") {
+    } else if (param === "models" || param === "analytics" || param === "catalogue" || param === "configuration") {
       switchAdminSection(param);
+    } else {
+      switchAdminSection("analytics");
     }
   };
 
   function switchAdminSection(section) {
-    const sections = ["catalogue", "models", "analytics"];
+    const sections = ["analytics", "catalogue", "models", "configuration"];
     sections.forEach((s) => {
       const panel = document.getElementById(`admin-section-${s}`);
       const nav = document.getElementById(`nav-admin-${s}`);
@@ -580,6 +829,9 @@
       if (nav) nav.classList.toggle("active", s === section);
     });
 
+    if (section === "catalogue" && adminApisList.length === 0) {
+      fetchAdminApis(false);
+    }
     if (section === "models" && Object.keys(adminModelPrices).length === 0) {
       fetchModelPrices(false);
     }
@@ -1155,6 +1407,7 @@
             model = parts.slice(1).join(",").trim();
           }
           if (!user || !model || user === "(not set)" || model === "(not set)") return;
+          user = getDisplayUserLabel(user);
           const key = `${user}|||${model}`;
           if (!agg[key]) {
             agg[key] = { user, model, requests: 0, prompts: 0, responses: 0, ttftSum: 0, ttftCount: 0, cost: 0 };
@@ -1189,14 +1442,15 @@
     return pairs;
   }
 
-  function extractDimensionsMap(sectionArr, includeCostByModelName, minTimestampMs = 0) {
+  function extractDimensionsMap(sectionArr, includeCostByModelName, minTimestampMs = 0, anonymizeNames = false) {
     const map = {};
     if (!Array.isArray(sectionArr)) return map;
     sectionArr.forEach((entry) => {
       (entry.environments || []).forEach((env) => {
         (env.dimensions || []).forEach((dim) => {
-          const name = dim.individualNames && dim.individualNames[0];
+          let name = dim.individualNames && dim.individualNames[0];
           if (!name || name === "(not set)") return;
+          if (anonymizeNames) name = getDisplayUserLabel(name);
           if (!map[name]) {
             map[name] = { requests: 0, prompts: 0, responses: 0, ttftSum: 0, ttftCount: 0, cost: 0 };
           }
@@ -1232,21 +1486,27 @@
   function populateGlobalAnalyticsFilters() {
     const modelSel = document.getElementById("admin-filter-model");
     const userSel = document.getElementById("admin-filter-user");
+    const userLabel = document.getElementById("admin-filter-user-label");
     const curModel = modelSel.value || "all";
     const curUser = userSel.value || "all";
+
+    knownGlobalUsers.clear();
 
     extractUserModelPairs(globalAnalyticsRaw?.userModel).forEach((p) => {
       knownGlobalModels.add(p.model);
       knownGlobalUsers.add(p.user);
     });
     Object.keys(extractDimensionsMap(globalAnalyticsRaw?.model, true)).forEach((m) => knownGlobalModels.add(m));
-    Object.keys(extractDimensionsMap(globalAnalyticsRaw?.user, false)).forEach((u) => knownGlobalUsers.add(u));
+    Object.keys(extractDimensionsMap(globalAnalyticsRaw?.user, false, 0, true)).forEach((u) => knownGlobalUsers.add(u));
 
     const models = Array.from(knownGlobalModels).sort();
     const users = Array.from(knownGlobalUsers).sort();
 
+    if (userLabel) userLabel.textContent = adminAnonymizeAnalytics ? "Department:" : "User:";
+    const allUsersLabel = adminAnonymizeAnalytics ? "All Departments" : "All Users";
+
     modelSel.innerHTML = `<option value="all">All Models</option>` + models.map((m) => `<option value="${m}">${m}</option>`).join("");
-    userSel.innerHTML = `<option value="all">All Users</option>` + users.map((u) => `<option value="${u}">${u}</option>`).join("");
+    userSel.innerHTML = `<option value="all">${allUsersLabel}</option>` + users.map((u) => `<option value="${u}">${u}</option>`).join("");
 
     if (curModel !== "all" && knownGlobalModels.has(curModel)) modelSel.value = curModel;
     if (curUser !== "all" && knownGlobalUsers.has(curUser)) userSel.value = curUser;
@@ -1299,7 +1559,7 @@
       filteredUsers = Object.entries(uAgg);
     } else {
       const modelMap = extractDimensionsMap(globalAnalyticsRaw.model, true, cutoffMs);
-      const userMap = extractDimensionsMap(globalAnalyticsRaw.user, false, cutoffMs);
+      const userMap = extractDimensionsMap(globalAnalyticsRaw.user, false, cutoffMs, true);
       filteredModels = Object.entries(modelMap).filter(
         ([name, s]) => (selectedModel === "all" || name === selectedModel) && s.cost >= minCost,
       );
@@ -1347,59 +1607,106 @@
     const tbody = document.getElementById("admin-analytics-table-body");
 
     if (viewBy === "user_model") {
-      document.getElementById("admin-breakdown-title").textContent = "Model & Cost Breakdown per User";
+      document.getElementById("admin-breakdown-title").textContent = adminAnonymizeAnalytics
+        ? "Model & Cost Breakdown per Department"
+        : "Model & Cost Breakdown per User";
       theadRow.innerHTML = `
-        <th>Developer Email</th>
-        <th>AI Model</th>
-        <th>Requests</th>
-        <th>Prompt Tokens</th>
-        <th>Response Tokens</th>
-        <th>Total Tokens</th>
-        <th>Avg TTFT</th>
-        <th>Est. Cost</th>
+        <th scope="col">${adminAnonymizeAnalytics ? "Department" : "User"} / AI Model</th>
+        <th scope="col" class="num">Prompt Tokens</th>
+        <th scope="col" class="num">Response Tokens</th>
+        <th scope="col" class="num">Total Tokens</th>
+        <th scope="col" class="num">Avg TTFT</th>
+        <th scope="col" class="num">Est. Cost</th>
       `;
-      const sortedPairs = [...filteredPairs].sort((a, b) => b.cost - a.cost);
-      if (sortedPairs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:2rem; color:var(--text-muted);">No user/model analytics data matches the selected filters.</td></tr>`;
+      if (filteredPairs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:2rem; color:var(--text-muted);">No user/model analytics data matches the selected filters.</td></tr>`;
         return;
       }
-      tbody.innerHTML = sortedPairs
-        .map((r) => {
-          const avg = r.ttftCount > 0 ? Math.round(r.ttftSum / r.ttftCount) : 0;
-          return `
-          <tr>
-            <td style="font-weight:600;">${r.user}</td>
-            <td><code>${r.model}</code></td>
-            <td>${r.requests.toLocaleString()}</td>
-            <td>${r.prompts.toLocaleString()}</td>
-            <td>${r.responses.toLocaleString()}</td>
-            <td style="font-weight:700;">${(r.prompts + r.responses).toLocaleString()}</td>
-            <td>${avg} ms</td>
-            <td style="font-weight:600; color:var(--success);">$${r.cost.toFixed(4)}</td>
-          </tr>
-        `;
+
+      // Group pairs by user so each user has a collapsible section with subtotal + model rows
+      const userGroupsMap = {};
+      filteredPairs.forEach((r) => {
+        if (!userGroupsMap[r.user]) {
+          userGroupsMap[r.user] = {
+            user: r.user,
+            prompts: 0,
+            responses: 0,
+            ttftSum: 0,
+            ttftCount: 0,
+            cost: 0,
+            models: [],
+          };
+        }
+        const g = userGroupsMap[r.user];
+        g.prompts += r.prompts;
+        g.responses += r.responses;
+        g.ttftSum += r.ttftSum;
+        g.ttftCount += r.ttftCount;
+        g.cost += r.cost;
+        g.models.push(r);
+      });
+
+      const userGroups = Object.values(userGroupsMap).sort((a, b) => b.cost - a.cost);
+      tbody.innerHTML = userGroups
+        .map((g, groupIdx) => {
+          const groupAvg = g.ttftCount > 0 ? Math.round(g.ttftSum / g.ttftCount) : 0;
+          const initial = ((g.user || "?").trim().charAt(0) || "?").toUpperCase();
+          const modelCountLabel = `${g.models.length} ${g.models.length === 1 ? "model" : "models"}`;
+          const headerRow = `
+            <tr class="admin-user-group-row" role="button" tabindex="0" aria-expanded="true" onclick="toggleAdminUserGroup(${groupIdx}, this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleAdminUserGroup(${groupIdx}, this);}">
+              <td>
+                <div class="admin-user-identity">
+                  <span class="admin-group-chevron" aria-hidden="true">&#9656;</span>
+                  <span class="admin-user-avatar" aria-hidden="true">${initial}</span>
+                  <span>${g.user}</span>
+                  <span class="admin-user-count-badge">${modelCountLabel}</span>
+                </div>
+              </td>
+              <td class="num">${g.prompts.toLocaleString()}</td>
+              <td class="num">${g.responses.toLocaleString()}</td>
+              <td class="num" style="font-weight:700;">${(g.prompts + g.responses).toLocaleString()}</td>
+              <td class="num">${groupAvg} ms</td>
+              <td class="num" style="color:var(--success);">$${g.cost.toFixed(4)}</td>
+            </tr>
+          `;
+          const modelRows = g.models
+            .sort((a, b) => b.cost - a.cost)
+            .map((r) => {
+              const avg = r.ttftCount > 0 ? Math.round(r.ttftSum / r.ttftCount) : 0;
+              return `
+                <tr class="admin-user-model-row" data-user-group="${groupIdx}">
+                  <td><span class="admin-model-pill">${r.model}</span></td>
+                  <td class="num">${r.prompts.toLocaleString()}</td>
+                  <td class="num">${r.responses.toLocaleString()}</td>
+                  <td class="num" style="font-weight:600;">${(r.prompts + r.responses).toLocaleString()}</td>
+                  <td class="num">${avg} ms</td>
+                  <td class="num" style="font-weight:600; color:var(--success);">$${r.cost.toFixed(4)}</td>
+                </tr>
+              `;
+            })
+            .join("");
+          return headerRow + modelRows;
         })
         .join("");
       return;
     }
 
-    const dimLabel = viewBy === "model" ? "AI Model" : viewBy === "user" ? "Developer Email" : "API Product";
+    const dimLabel = viewBy === "model" ? "AI Model" : viewBy === "user" ? (adminAnonymizeAnalytics ? "Department" : "User") : "API Product";
     document.getElementById("admin-breakdown-title").textContent = `Global Usage Breakdown by ${dimLabel}`;
     theadRow.innerHTML = `
-      <th id="admin-breakdown-dim-header">${dimLabel}</th>
-      <th>Requests</th>
-      <th>Prompt Tokens</th>
-      <th>Response Tokens</th>
-      <th>Total Tokens</th>
-      <th>Avg TTFT</th>
-      <th>Est. Cost</th>
+      <th scope="col" id="admin-breakdown-dim-header">${dimLabel}</th>
+      <th scope="col" class="num">Prompt Tokens</th>
+      <th scope="col" class="num">Response Tokens</th>
+      <th scope="col" class="num">Total Tokens</th>
+      <th scope="col" class="num">Avg TTFT</th>
+      <th scope="col" class="num">Est. Cost</th>
     `;
 
     const rows = (viewBy === "model" ? filteredModels : viewBy === "user" ? filteredUsers : filteredProducts)
       .sort((a, b) => b[1].cost - a[1].cost);
 
     if (rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:2rem; color:var(--text-muted);">No global analytics data matches the selected filters.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:2rem; color:var(--text-muted);">No global analytics data matches the selected filters.</td></tr>`;
       return;
     }
 
@@ -1409,16 +1716,24 @@
         return `
         <tr>
           <td style="font-weight:600;">${name}</td>
-          <td>${r.requests.toLocaleString()}</td>
-          <td>${r.prompts.toLocaleString()}</td>
-          <td>${r.responses.toLocaleString()}</td>
-          <td style="font-weight:700;">${(r.prompts + r.responses).toLocaleString()}</td>
-          <td>${avg} ms</td>
-          <td style="font-weight:600; color:var(--success);">$${r.cost.toFixed(4)}</td>
+          <td class="num">${r.prompts.toLocaleString()}</td>
+          <td class="num">${r.responses.toLocaleString()}</td>
+          <td class="num" style="font-weight:700;">${(r.prompts + r.responses).toLocaleString()}</td>
+          <td class="num">${avg} ms</td>
+          <td class="num" style="font-weight:600; color:var(--success);">$${r.cost.toFixed(4)}</td>
         </tr>
       `;
       })
       .join("");
+  }
+
+  function toggleAdminUserGroup(groupIdx, headerRow) {
+    const isExpanded = headerRow.getAttribute("aria-expanded") !== "false";
+    const nextExpanded = !isExpanded;
+    headerRow.setAttribute("aria-expanded", String(nextExpanded));
+    document.querySelectorAll(`#admin-analytics-table-body tr[data-user-group="${groupIdx}"]`).forEach((row) => {
+      row.classList.toggle("is-collapsed", !nextExpanded);
+    });
   }
 
   function renderAdminBarChart(canvasId, entries, color, saveInstance) {
