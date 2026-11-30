@@ -24,10 +24,6 @@
         <i data-lucide="cpu" style="width: 1.1rem; height: 1.1rem"></i>
         <span>Manage Models</span>
       </button>
-      <button class="admin-nav-item" id="nav-admin-configuration" onclick="switchAdminSection('configuration')">
-        <i data-lucide="settings" style="width: 1.1rem; height: 1.1rem"></i>
-        <span>Configuration</span>
-      </button>
     </nav>
   </aside>
 
@@ -169,10 +165,21 @@
             Inspect organization-wide model, token, latency, and cost usage across all users and products.
           </p>
         </div>
-        <button class="btn btn-secondary btn-sm" onclick="fetchGlobalAnalytics(true)">
-          <i data-lucide="refresh-cw" style="width: 1rem; height: 1rem"></i>
-          Reload
-        </button>
+        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap">
+          <label
+            class="admin-switch"
+            for="admin-anonymize-toggle"
+            title="Replace developer emails and usernames in Global Analytics charts, filters, and tables with department names."
+          >
+            <input type="checkbox" role="switch" id="admin-anonymize-toggle" onchange="onAnonymizeToggleChange()" />
+            <span class="admin-switch-track" aria-hidden="true"></span>
+            <span class="admin-switch-label">Display Departments</span>
+          </label>
+          <button class="btn btn-secondary btn-sm" onclick="fetchGlobalAnalytics(true)">
+            <i data-lucide="refresh-cw" style="width: 1rem; height: 1rem"></i>
+            Reload
+          </button>
+        </div>
       </div>
 
       <div class="admin-toolbar panel" style="flex-wrap: wrap">
@@ -279,7 +286,7 @@
           </div>
 
           <div class="panel chart-card">
-            <h3>Global Token Usage by User</h3>
+            <h3 id="admin-chart-users-title">Global Token Usage by User</h3>
             <div class="chart-container-box">
               <canvas id="admin-chart-users"></canvas>
             </div>
@@ -302,34 +309,6 @@
             </thead>
             <tbody id="admin-analytics-table-body"></tbody>
           </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 4: CONFIGURATION -->
-    <section id="admin-section-configuration" class="admin-section" style="display: none">
-      <div class="admin-section-header">
-        <div>
-          <h1 style="font-size: 1.85rem; margin-bottom: 0.35rem">Configuration</h1>
-          <p style="color: var(--text-secondary)">
-            Manage portal admin display and privacy preferences stored in your browser.
-          </p>
-        </div>
-      </div>
-
-      <div class="panel" style="padding: 1.5rem; max-width: 680px">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 1.5rem">
-          <div>
-            <h3 style="font-size: 1.05rem; margin-bottom: 0.3rem">Anonymize Analytics Users</h3>
-            <p style="font-size: 0.875rem; color: var(--text-secondary); margin: 0; line-height: 1.5">
-              Replace developer emails and usernames in Global Analytics charts, filters, and tables with department names.
-            </p>
-          </div>
-          <label class="admin-switch" for="admin-anonymize-toggle" style="flex-shrink: 0">
-            <input type="checkbox" role="switch" id="admin-anonymize-toggle" onchange="onAnonymizeToggleChange()" />
-            <span class="admin-switch-track" aria-hidden="true"></span>
-            <span class="admin-switch-label">Enabled</span>
-          </label>
         </div>
       </div>
     </section>
@@ -813,7 +792,7 @@
       switchAdminSection("catalogue");
       await fetchAdminApis(false);
       openAdminEditPanel(editTargetId);
-    } else if (param === "models" || param === "analytics" || param === "catalogue" || param === "configuration") {
+    } else if (param === "models" || param === "analytics" || param === "catalogue") {
       switchAdminSection(param);
     } else {
       switchAdminSection("analytics");
@@ -821,7 +800,7 @@
   };
 
   function switchAdminSection(section) {
-    const sections = ["analytics", "catalogue", "models", "configuration"];
+    const sections = ["analytics", "catalogue", "models"];
     sections.forEach((s) => {
       const panel = document.getElementById(`admin-section-${s}`);
       const nav = document.getElementById(`nav-admin-${s}`);
@@ -1505,6 +1484,14 @@
     if (userLabel) userLabel.textContent = adminAnonymizeAnalytics ? "Department:" : "User:";
     const allUsersLabel = adminAnonymizeAnalytics ? "All Departments" : "All Users";
 
+    const viewSel = document.getElementById("admin-analytics-view");
+    if (viewSel) {
+      const userModelOpt = viewSel.querySelector('option[value="user_model"]');
+      const userOpt = viewSel.querySelector('option[value="user"]');
+      if (userModelOpt) userModelOpt.textContent = adminAnonymizeAnalytics ? "Model & Cost per Department" : "Model & Cost per User";
+      if (userOpt) userOpt.textContent = adminAnonymizeAnalytics ? "By Department" : "By User";
+    }
+
     modelSel.innerHTML = `<option value="all">All Models</option>` + models.map((m) => `<option value="${m}">${m}</option>`).join("");
     userSel.innerHTML = `<option value="all">${allUsersLabel}</option>` + users.map((u) => `<option value="${u}">${u}</option>`).join("");
 
@@ -1594,12 +1581,26 @@
     document.getElementById("admin-kpi-ttft").textContent = `${avgTtft} ms`;
     document.getElementById("admin-kpi-cost").textContent = `$${totalCost.toFixed(2)}`;
 
+    const userChartTitle = document.getElementById("admin-chart-users-title");
+    if (userChartTitle) {
+      userChartTitle.textContent = adminAnonymizeAnalytics
+        ? "Global Token Usage by Department"
+        : "Global Token Usage by User";
+    }
+
+    if (adminModelChart) {
+      adminModelChart.destroy();
+      adminModelChart = null;
+    }
+    if (adminUserChart) {
+      adminUserChart.destroy();
+      adminUserChart = null;
+    }
+
     renderAdminBarChart("admin-chart-models", filteredModels, "#8b5cf6", (c) => {
-      if (adminModelChart) adminModelChart.destroy();
       adminModelChart = c;
     });
     renderAdminBarChart("admin-chart-users", filteredUsers, "#06b6d4", (c) => {
-      if (adminUserChart) adminUserChart.destroy();
       adminUserChart = c;
     });
 
@@ -1739,6 +1740,8 @@
   function renderAdminBarChart(canvasId, entries, color, saveInstance) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
+    const existingChart = typeof Chart.getChart === "function" ? Chart.getChart(canvas) : null;
+    if (existingChart) existingChart.destroy();
     const isLight = app.theme === "light";
     const top = [...entries]
       .sort((a, b) => b[1].prompts + b[1].responses - (a[1].prompts + a[1].responses))

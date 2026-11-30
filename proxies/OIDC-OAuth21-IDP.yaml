@@ -191,6 +191,8 @@ defaultEndpoint:
           condition: "token_grant_type = \"refresh_token\""
         - name: KVM-GetClient
           condition: "token_grant_type = \"client_credentials\""
+        - name: OA-VerifyApigeeApp
+          condition: "(token_grant_type = \"client_credentials\") and ((client_json_payload = null) or (client_json_payload = \"\"))"
         - name: JS-VerifyCodeAndPKCE
           condition: "token_grant_type = \"authorization_code\""
         - name: JS-VerifyRefreshToken
@@ -547,6 +549,25 @@ policies:
           var codeVerifier = (context.getVariable("request.formparam.code_verifier") || "").trim();
           var refreshToken = (context.getVariable("request.formparam.refresh_token") || "").trim();
 
+          // Support HTTP Basic auth (Authorization: Basic base64(client_id:client_secret))
+          var authHeader = (context.getVariable("request.header.Authorization") || "").trim();
+          if (authHeader.indexOf("Basic ") === 0) {
+            var b64 = authHeader.substring(6).trim().replace(/=+$/, "");
+            var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            var decoded = "";
+            for (var bc = 0, bs = 0, buffer, idx = 0; (buffer = b64.charAt(idx++)); ) {
+              var pos = chars.indexOf(buffer);
+              if (pos === -1) continue;
+              bs = (bc % 4) ? (bs * 64 + pos) : pos;
+              if (bc++ % 4) decoded += String.fromCharCode(255 & (bs >> ((-2 * bc) & 6)));
+            }
+            var colonIdx = decoded.indexOf(":");
+            if (colonIdx > -1) {
+              if (!clientId) clientId = decodeURIComponent(decoded.substring(0, colonIdx));
+              if (!clientSecret) clientSecret = decodeURIComponent(decoded.substring(colonIdx + 1));
+            }
+          }
+
           context.setVariable("token_grant_type", grantType);
           context.setVariable("token_code", code);
           context.setVariable("token_redirect_uri", redirectUri);
@@ -562,6 +583,25 @@ policies:
             context.setVariable("refresh_token", refreshToken);
           } else if (grantType === "client_credentials") {
             context.setVariable("client_key", "client:" + clientId);
+            // Ensure Authorization: Basic header is present for Apigee OAuthV2 policy
+            if (authHeader.indexOf("Basic ") !== 0 && clientId && clientSecret) {
+              var rawCreds = encodeURIComponent(clientId) + ":" + encodeURIComponent(clientSecret);
+              var b64Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+              var b64Out = "";
+              for (var i = 0; i < rawCreds.length; i += 3) {
+                var c1 = rawCreds.charCodeAt(i);
+                var c2 = i + 1 < rawCreds.length ? rawCreds.charCodeAt(i + 1) : NaN;
+                var c3 = i + 2 < rawCreds.length ? rawCreds.charCodeAt(i + 2) : NaN;
+                var e1 = c1 >> 2;
+                var e2 = ((c1 & 3) << 4) | (isNaN(c2) ? 0 : (c2 >> 4));
+                var e3 = isNaN(c2) ? 64 : (((c2 & 15) << 2) | (isNaN(c3) ? 0 : (c3 >> 6)));
+                var e4 = isNaN(c3) ? 64 : (c3 & 63);
+                b64Out += b64Chars.charAt(e1) + b64Chars.charAt(e2) +
+                  (e3 === 64 ? "=" : b64Chars.charAt(e3)) +
+                  (e4 === 64 ? "=" : b64Chars.charAt(e4));
+              }
+              context.setVariable("request.header.Authorization", "Basic " + b64Out);
+            }
           }
   - name: JS-OidcConfig
     type: Javascript
@@ -631,8 +671,36 @@ policies:
           var errorDesc = null;
 
           if (!clientJsonStr) {
-            error = "invalid_client";
-            errorDesc = "Unknown client_id.";
+            // Fall back to Apigee OAuthV2 policy validation (OA-VerifyApigeeApp)
+            var oauthFailed = context.getVariable("oauthV2.OA-VerifyApigeeApp.failed");
+            var verifiedClientId = context.getVariable("oauthv2accesstoken.OA-VerifyApigeeApp.client_id") || "";
+            if (oauthFailed === true || oauthFailed === "true" || !verifiedClientId) {
+              error = "invalid_client";
+              errorDesc = context.getVariable("oauthV2.OA-VerifyApigeeApp.fault.cause") || "Unknown or invalid Apigee app credentials.";
+            } else {
+              var host = context.getVariable("request.header.host");
+              var proto = context.getVariable("client.scheme") || "https";
+              var appName = context.getVariable("developer.app.name")
+                || context.getVariable("oauthv2accesstoken.OA-VerifyApigeeApp.developer.app.name")
+                || verifiedClientId;
+              var devEmail = context.getVariable("developer.email") || (appName + "@apigee.local");
+              var grantedScope = context.getVariable("oauthv2accesstoken.OA-VerifyApigeeApp.scope")
+                || requestedScope
+                || "default";
+
+              context.setVariable("token_issuer", proto + "://" + host);
+              context.setVariable("token_client_id", verifiedClientId);
+              context.setVariable("token_username", appName);
+              context.setVariable("token_email", devEmail);
+              context.setVariable("token_name", appName);
+              context.setVariable("token_scope", grantedScope);
+              context.setVariable("token_scope_has_openid", "false");
+              context.setVariable("token_id_token", "");
+              if (!context.getVariable("private.key_id")) {
+                context.setVariable("private.key_id", "kid-1");
+              }
+              context.setVariable("token_generation_allowed", "true");
+            }
           } else {
             try {
               var clientData = JSON.parse(clientJsonStr);
@@ -898,6 +966,24 @@ policies:
           Value:
             metadata:
               ref: user_json_payload
+  - name: OA-VerifyApigeeApp
+    type: OAuthV2
+    content:
+      OAuthV2:
+        metadata:
+          continueOnError: "true"
+          enabled: "true"
+          name: OA-VerifyApigeeApp
+        DisplayName: OA-VerifyApigeeApp
+        Operation: GenerateAccessToken
+        ExpiresIn: "3600000"
+        SupportedGrantTypes:
+          GrantType: client_credentials
+        GrantType: request.formparam.grant_type
+        Scope: token_requested_scope
+        GenerateResponse:
+          metadata:
+            enabled: "false"
   - name: SC-CreateDeveloper
     type: ServiceCallout
     content:
